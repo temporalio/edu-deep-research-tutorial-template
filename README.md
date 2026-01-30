@@ -2,7 +2,7 @@
 
 This repository contains a deep research agent that uses multiple AI agents to conduct comprehensive research. It includes a web UI for interacting with the agent through a conversational interface.
 
-The current implementation works but has **no durability** - if the application crashes, all progress is lost. In the [companion tutorial](https://docs.temporal.io/tutorials/ai/deep-research), you'll learn how to add Temporal to make this application durable and production-ready.
+The current implementation works but has **no durability** - if the application crashes, all progress is lost. In the [companion tutorial](https://learn.temporal.io/tutorials/ai/deep-research), you'll learn how to add Temporal to make this application durable and production-ready.
 
 ## What This Application Does
 
@@ -83,7 +83,7 @@ edu-deep-research-tutorial-template/
 
 ## Next Steps
 
-Complete the [Building a Durable Deep Research Agent](https://docs.temporal.io/tutorials/ai/deep-research) tutorial to:
+Complete the [Building a Durable Deep Research Agent](https://learn.temporal.io/tutorials/ai/deep-research) tutorial to:
 
 1. Convert agent functions to Temporal Activities
 2. Create a durable Workflow that orchestrates the research pipeline
