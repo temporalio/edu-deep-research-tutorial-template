@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Complete - Deep Research Agent</title>
+    <link rel="stylesheet" href="static/src/css/styles.css">
+</head>
+<body class="success-page">
+    <div class="gradient-bg"></div>
+    <div class="content-section">
+        <!-- Logo -->
+        <div class="logo-container">
+            <svg class="temporal-logo" width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M32.4154 15.5846C31.2802 7.09512 28.4175 0 24 0C19.5949 0 16.7198 7.09512 15.5846 15.5846C7.09511 16.7198 0 19.5825 0 24C0 28.4051 7.09511 31.2802 15.5846 32.4154C16.7198 40.9049 19.5825 48 24 48C28.4051 48 31.2802 40.9049 32.4154 32.4154C40.9049 31.2802 48 28.4175 48 24C48 19.5825 40.9049 16.7075 32.4154 15.5846ZM15.3131 29.9229C7.18149 28.7506 2.43084 26.0607 2.43084 23.9877C2.43084 21.9147 7.16915 19.2247 15.3131 18.0524C15.128 20.0144 15.0416 22.0134 15.0416 23.9877C15.0416 25.962 15.128 27.9733 15.3131 29.9229ZM24 2.41851C26.073 2.41851 28.763 7.15682 29.9352 15.3008C27.9733 15.1157 25.9743 15.0293 24 15.0293C22.0257 15.0293 20.0267 15.128 18.0648 15.3008C19.237 7.16916 21.927 2.41851 24 2.41851ZM32.6869 29.9229C32.292 29.9846 30.6386 30.1697 30.2314 30.219C30.1943 30.6386 29.9969 32.2797 29.9352 32.6746C28.763 40.8062 26.073 45.5568 24 45.5568C21.927 45.5568 19.237 40.8185 18.0648 32.6746C18.0031 32.2797 17.818 30.6262 17.7686 30.219C17.5835 28.2941 17.4602 26.2211 17.4602 23.9877C17.4602 21.7542 17.5712 19.6936 17.7686 17.7563C19.6936 17.5712 21.7666 17.4478 24 17.4478C26.2334 17.4478 28.2941 17.5589 30.2314 17.7563C30.6509 17.7933 32.292 17.9907 32.6869 18.0524C40.8185 19.2247 45.5691 21.9147 45.5691 23.9877C45.5691 26.0607 40.8185 28.7506 32.6869 29.9229Z" fill="#F8FAFC"/>
+            </svg>
+        </div>
+
+        <!-- Heading -->
+        <h1 class="main-heading">Deep Research Agent</h1>
+
+        <!-- Success Message -->
+        <div class="success-heading">
+            <span class="success-icon">&#127881;</span>
+            <span class="success-text">Research Complete!</span>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary-container" id="summaryContainer">
+            <p id="summaryText">Loading summary...</p>
+        </div>
+
+        <!-- Report Toggle -->
+        <button class="btn btn-primary" id="viewReportBtn">
+            <span>View Full Report</span>
+            <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M5 7.5L10 12.5L15 7.5" stroke="white" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </button>
+
+        <!-- Report Content (collapsed by default) -->
+        <div class="accordion-content" id="reportContent">
+            <div class="markdown-content" id="markdownContent">
+                Loading report...
+            </div>
+        </div>
+
+        <!-- Follow-up Questions -->
+        <div class="follow-up-container" id="followUpContainer" style="display: none;">
+            <h3>Suggested Follow-up Questions</h3>
+            <ul id="followUpList"></ul>
+        </div>
+
+        <!-- Actions -->
+        <div class="actions-container">
+            <button class="btn btn-secondary" id="downloadBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                    <path d="M10 3.33337V13.3334M10 13.3334L5.83333 9.16671M10 13.3334L14.1667 9.16671" stroke="white" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M3.33333 16.6667H16.6667" stroke="white" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Download Markdown
+            </button>
+            <a href="/" class="btn btn-outline">Start New Research</a>
+        </div>
+    </div>
+
+    <script>
+        const viewReportBtn = document.getElementById('viewReportBtn');
+        const reportContent = document.getElementById('reportContent');
+        const chevron = viewReportBtn.querySelector('.chevron');
+
+        viewReportBtn.addEventListener('click', () => {
+            reportContent.classList.toggle('open');
+            chevron.classList.toggle('open');
+        });
+
+        function convertMarkdownToHTML(markdown) {
+            let html = markdown;
+            html = html.replace(/^### (.*)$/gim, '<h3>$1</h3>');
+            html = html.replace(/^## (.*)$/gim, '<h2>$1</h2>');
+            html = html.replace(/^# (.*)$/gim, '<h1>$1</h1>');
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            html = html.replace(/^- (.*)$/gim, '<li>$1</li>');
+            html = html.split('\n\n').map(para => {
+                if (!para.startsWith('<h') && !para.startsWith('<li') && para.trim()) {
+                    return '<p>' + para + '</p>';
+                }
+                return para;
+            }).join('\n');
+            return html;
+        }
+
+        function downloadMarkdown(content, sessionId) {
+            const blob = new Blob([content], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `research-report-${sessionId || 'result'}.md`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const resultJson = sessionStorage.getItem('researchResult');
+            const sessionId = sessionStorage.getItem('sessionId');
+
+            if (!resultJson) {
+                document.getElementById('summaryText').textContent = 'No research result found.';
+                return;
+            }
+
+            try {
+                const result = JSON.parse(resultJson);
+
+                // Display summary
+                document.getElementById('summaryText').textContent = result.short_summary;
+
+                // Display report
+                document.getElementById('markdownContent').innerHTML =
+                    convertMarkdownToHTML(result.markdown_report);
+
+                // Display follow-up questions
+                if (result.follow_up_questions && result.follow_up_questions.length > 0) {
+                    const container = document.getElementById('followUpContainer');
+                    const list = document.getElementById('followUpList');
+                    container.style.display = 'block';
+                    result.follow_up_questions.forEach(q => {
+                        const li = document.createElement('li');
+                        li.textContent = q;
+                        list.appendChild(li);
+                    });
+                }
+
+                // Setup download
+                document.getElementById('downloadBtn').addEventListener('click', () => {
+                    downloadMarkdown(result.markdown_report, sessionId);
+                });
+            } catch (error) {
+                console.error('Error loading result:', error);
+            }
+        });
+    </script>
+</body>
+</html>
