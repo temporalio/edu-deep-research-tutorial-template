@@ -5,18 +5,9 @@ This agent takes a research query (potentially enriched with clarification
 responses) and generates a strategic plan of web searches to conduct.
 """
 
-import json
-import os
+from agents import Agent, Runner
 
-from openai import OpenAI
-from dotenv import load_dotenv
-
-from deep_research.models import WebSearchItem, WebSearchPlan
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+from deep_research.models import WebSearchPlan
 
 PLANNER_PROMPT = """You are a research planning assistant.
 
@@ -33,18 +24,20 @@ Consider searching for:
 - Different perspectives or viewpoints
 - Recent news or developments
 - Expert opinions or reviews
-
-Respond with a JSON object:
-{
-    "searches": [
-        {"query": "search term 1", "reason": "why this search matters"},
-        {"query": "search term 2", "reason": "why this search matters"}
-    ]
-}
 """
 
 
-def create_search_plan(query: str) -> WebSearchPlan:
+def new_planner_agent() -> Agent:
+    """Create a new planner agent."""
+    return Agent(
+        name="Planner Agent",
+        instructions=PLANNER_PROMPT,
+        model="gpt-4o-mini",
+        output_type=WebSearchPlan,
+    )
+
+
+async def create_search_plan(query: str) -> WebSearchPlan:
     """
     Create a web search plan for a research query.
 
@@ -54,19 +47,6 @@ def create_search_plan(query: str) -> WebSearchPlan:
     Returns:
         A WebSearchPlan containing the searches to perform
     """
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": PLANNER_PROMPT},
-            {"role": "user", "content": f"Create a search plan for: {query}"},
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.5,
-    )
-
-    result = json.loads(response.choices[0].message.content)
-    searches = [
-        WebSearchItem(query=s["query"], reason=s["reason"])
-        for s in result.get("searches", [])
-    ]
-    return WebSearchPlan(searches=searches)
+    agent = new_planner_agent()
+    result = await Runner.run(agent, f"Create a search plan for: {query}")
+    return result.final_output_as(WebSearchPlan)

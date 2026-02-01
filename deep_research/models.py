@@ -2,43 +2,49 @@
 Data models for the Deep Research Agent.
 
 These models define the structure of data flowing through the research pipeline.
+Uses Pydantic for compatibility with the OpenAI Agents SDK.
 """
 
-from dataclasses import dataclass, field
 from typing import Optional
+from pydantic import BaseModel, Field
 
 
-@dataclass
-class WebSearchItem:
+class WebSearchItem(BaseModel):
     """A single web search to perform."""
-    query: str
-    reason: str
+    query: str = Field(description="The search query to execute")
+    reason: str = Field(description="Why this search is important for the research")
 
 
-@dataclass
-class WebSearchPlan:
+class WebSearchPlan(BaseModel):
     """A plan containing multiple web searches."""
-    searches: list[WebSearchItem]
+    searches: list[WebSearchItem] = Field(description="List of searches to perform")
 
 
-@dataclass
-class ReportData:
+class ReportData(BaseModel):
     """The final research report data."""
-    short_summary: str
-    markdown_report: str
-    follow_up_questions: list[str]
+    short_summary: str = Field(description="2-3 sentence summary of key findings")
+    markdown_report: str = Field(description="Full markdown-formatted research report")
+    follow_up_questions: list[str] = Field(description="Suggested questions for further research")
 
 
-@dataclass
-class ClarificationResult:
-    """Result from checking if clarifications are needed."""
-    needs_clarification: bool
-    questions: list[str] = field(default_factory=list)
-    report_data: Optional[ReportData] = None
+class TriageResult(BaseModel):
+    """Result from the triage agent."""
+    needs_clarification: bool = Field(description="Whether the query needs clarifying questions")
+    reason: str = Field(description="Explanation for the decision")
 
 
-@dataclass
-class ResearchState:
+class ClarificationQuestions(BaseModel):
+    """Clarifying questions generated for a vague query."""
+    questions: list[str] = Field(description="List of clarifying questions to ask")
+
+
+class SearchResult(BaseModel):
+    """Summary of web search results."""
+    summary: str = Field(description="Concise summary of the search results")
+
+
+# State tracking for research sessions (used by ResearchManager)
+class ResearchState(BaseModel):
     """
     Tracks the current state of a research session.
 
@@ -47,35 +53,14 @@ class ResearchState:
     """
     original_query: str
     status: str = "pending"  # pending, awaiting_clarification, researching, completed
-    clarification_questions: list[str] = field(default_factory=list)
-    clarification_responses: dict[str, str] = field(default_factory=dict)
-    current_question_index: int = 0
+    clarification_questions: list[str] = Field(default_factory=list)
+    clarification_responses: list[str] = Field(default_factory=list)
     report_data: Optional[ReportData] = None
 
-    def get_current_question(self) -> Optional[str]:
-        """Get the current clarification question that needs an answer."""
-        if self.current_question_index >= len(self.clarification_questions):
-            return None
-        return self.clarification_questions[self.current_question_index]
-
-    def has_more_questions(self) -> bool:
-        """Check if there are more questions to answer."""
-        return self.current_question_index < len(self.clarification_questions)
-
-    def answer_current_question(self, answer: str) -> bool:
+    def answer_question(self, answer: str) -> bool:
         """
         Record an answer to the current question and advance.
         Returns True if more questions remain.
         """
-        question_key = f"question_{self.current_question_index}"
-        self.clarification_responses[question_key] = answer
-        self.current_question_index += 1
-        return self.has_more_questions()
-
-
-@dataclass
-class PDFGenerationResult:
-    """Result from PDF generation."""
-    pdf_file_path: str
-    success: bool
-    error_message: Optional[str] = None
+        self.clarification_responses.append(answer)
+        return len(self.clarification_responses) < len(self.clarification_questions)

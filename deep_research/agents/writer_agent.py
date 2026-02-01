@@ -5,18 +5,9 @@ This agent takes the original query and all search summaries, then
 produces a well-structured research report in markdown format.
 """
 
-import json
-import os
-
-from openai import OpenAI
-from dotenv import load_dotenv
+from agents import Agent, Runner
 
 from deep_research.models import ReportData
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-MODEL = os.getenv("WRITER_MODEL", "gpt-4o")
 
 WRITER_PROMPT = """You are a senior researcher writing a comprehensive research report.
 
@@ -35,17 +26,20 @@ The report should include:
 
 Format the report in markdown with proper headings (##, ###).
 Aim for 500-1000 words of substantive content.
-
-Respond with a JSON object:
-{
-    "short_summary": "2-3 sentence summary of key findings",
-    "markdown_report": "The full markdown report...",
-    "follow_up_questions": ["Question 1?", "Question 2?", "Question 3?"]
-}
 """
 
 
-def write_report(query: str, search_results: list[str]) -> ReportData:
+def new_writer_agent() -> Agent:
+    """Create a new writer agent."""
+    return Agent(
+        name="Writer Agent",
+        instructions=WRITER_PROMPT,
+        model="gpt-4o",  # Use the more capable model for writing
+        output_type=ReportData,
+    )
+
+
+async def write_report(query: str, search_results: list[str]) -> ReportData:
     """
     Write a research report from search results.
 
@@ -57,23 +51,8 @@ def write_report(query: str, search_results: list[str]) -> ReportData:
         A ReportData object with the report and metadata
     """
     combined_results = "\n\n---\n\n".join(search_results)
+    prompt = f"Original query: {query}\n\nSearch results:\n{combined_results}"
 
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": WRITER_PROMPT},
-            {
-                "role": "user",
-                "content": f"Original query: {query}\n\nSearch results:\n{combined_results}",
-            },
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.7,
-    )
-
-    result = json.loads(response.choices[0].message.content)
-    return ReportData(
-        short_summary=result.get("short_summary", ""),
-        markdown_report=result.get("markdown_report", ""),
-        follow_up_questions=result.get("follow_up_questions", []),
-    )
+    agent = new_writer_agent()
+    result = await Runner.run(agent, prompt)
+    return result.final_output_as(ReportData)

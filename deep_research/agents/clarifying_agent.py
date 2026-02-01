@@ -5,16 +5,9 @@ When a query is too vague, this agent generates targeted questions
 to gather the context needed for thorough research.
 """
 
-import json
-import os
+from agents import Agent, Runner
 
-from openai import OpenAI
-from dotenv import load_dotenv
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+from deep_research.models import ClarificationQuestions
 
 CLARIFYING_PROMPT = """You are a research assistant that generates clarifying questions.
 
@@ -30,15 +23,20 @@ Guidelines:
 3. Make questions specific to the query topic
 4. Avoid asking for information already provided
 5. Use a friendly, non-condescending tone
-
-Respond with a JSON object:
-{
-    "questions": ["Question 1?", "Question 2?", "Question 3?"]
-}
 """
 
 
-def generate_clarification_questions(query: str) -> list[str]:
+def new_clarifying_agent() -> Agent:
+    """Create a new clarifying agent."""
+    return Agent(
+        name="Clarifying Agent",
+        instructions=CLARIFYING_PROMPT,
+        model="gpt-4o-mini",
+        output_type=ClarificationQuestions,
+    )
+
+
+async def generate_clarification_questions(query: str) -> list[str]:
     """
     Generate clarifying questions for a research query.
 
@@ -48,15 +46,7 @@ def generate_clarification_questions(query: str) -> list[str]:
     Returns:
         A list of 3 clarifying questions
     """
-    response = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": CLARIFYING_PROMPT},
-            {"role": "user", "content": f"Generate clarifying questions for: {query}"},
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.7,
-    )
-
-    result = json.loads(response.choices[0].message.content)
-    return result.get("questions", [])
+    agent = new_clarifying_agent()
+    result = await Runner.run(agent, f"Generate clarifying questions for: {query}")
+    questions = result.final_output_as(ClarificationQuestions)
+    return questions.questions

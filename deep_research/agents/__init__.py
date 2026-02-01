@@ -1,4 +1,4 @@
-# Research Agents
+# Research Agents using OpenAI Agents SDK
 from .triage_agent import check_needs_clarification
 from .clarifying_agent import generate_clarification_questions
 from .planner_agent import create_search_plan

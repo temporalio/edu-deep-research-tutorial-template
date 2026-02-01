@@ -17,7 +17,6 @@ import asyncio
 from typing import Optional
 
 from deep_research.models import (
-    ClarificationResult,
     ReportData,
     ResearchState,
     WebSearchPlan,
@@ -68,11 +67,11 @@ class ResearchManager:
         state = self.create_session(session_id, query)
 
         # Check if the query needs clarification
-        needs_clarification = check_needs_clarification(query)
+        needs_clarification = await check_needs_clarification(query)
 
         if needs_clarification:
             # Generate clarifying questions
-            questions = generate_clarification_questions(query)
+            questions = await generate_clarification_questions(query)
             state.clarification_questions = questions
             state.status = "awaiting_clarification"
         else:
@@ -92,33 +91,19 @@ class ResearchManager:
 
         After all questions are answered, research begins automatically.
         """
-        state = self._sessions.get(session_id)
-        if not state:
-            raise ValueError(f"Session not found: {session_id}")
-
-        if state.status != "awaiting_clarification":
-            raise ValueError("Session is not awaiting clarification")
-
-        # Record the answer
-        has_more = state.answer_current_question(answer)
+        state = self._sessions[session_id]
+        has_more = state.answer_question(answer)
 
         if not has_more:
             # All questions answered, proceed with research
             state.status = "researching"
-            enriched_query = self._enrich_query(state)
+            context = "\n".join(f"- {q}: {a}" for q, a in zip(state.clarification_questions, state.clarification_responses))
+            enriched_query = f"{state.original_query}\n\nClarifications:\n{context}"
             report = await self._run_research_pipeline(enriched_query)
             state.report_data = report
             state.status = "completed"
 
         return state
-
-    def _enrich_query(self, state: ResearchState) -> str:
-        """Combine the original query with clarification responses."""
-        enriched = f"Original query: {state.original_query}\n\nAdditional context:\n"
-        for i, question in enumerate(state.clarification_questions):
-            answer = state.clarification_responses.get(f"question_{i}", "No preference")
-            enriched += f"- {question}: {answer}\n"
-        return enriched
 
     async def _run_research_pipeline(self, query: str) -> ReportData:
         """
@@ -129,7 +114,7 @@ class ResearchManager:
         """
         # Step 1: Create search plan
         print(f"Planning searches for: {query[:50]}...")
-        search_plan = create_search_plan(query)
+        search_plan = await create_search_plan(query)
         print(f"Created plan with {len(search_plan.searches)} searches")
 
         # Step 2: Execute searches (concurrently)
@@ -139,30 +124,15 @@ class ResearchManager:
 
         # Step 3: Write report
         print("Writing research report...")
-        report = write_report(query, search_results)
+        report = await write_report(query, search_results)
         print("Report complete!")
 
         return report
 
     async def _execute_searches(self, plan: WebSearchPlan) -> list[str]:
-        """
-        Execute all searches concurrently.
-
-        Note: In a real application, you'd want rate limiting and error handling.
-        With Temporal, failed searches would automatically retry.
-        """
-        async def run_search(item):
-            # Run the synchronous search in a thread pool
-            loop = asyncio.get_event_loop()
-            return await loop.run_in_executor(
-                None, perform_web_search, item.query, item.reason
-            )
-
-        tasks = [run_search(item) for item in plan.searches]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        # Filter out any errors
-        return [r for r in results if isinstance(r, str)]
+        """Execute all searches concurrently."""
+        tasks = [perform_web_search(item.query, item.reason) for item in plan.searches]
+        return await asyncio.gather(*tasks)
 
 
 # Global instance (for simple FastAPI usage)

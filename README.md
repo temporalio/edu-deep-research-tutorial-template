@@ -68,8 +68,7 @@ edu-deep-research-tutorial-template/
 │   │   ├── search_agent.py   # Performs web searches
 │   │   └── writer_agent.py   # Writes the final report
 │   ├── models.py             # Data models
-│   ├── research_manager.py   # Orchestrates the research pipeline
-│   └── pdf_generator.py      # Converts reports to PDF
+│   └── research_manager.py   # Orchestrates the research pipeline
 ├── ui/                       # Web interface
 │   ├── index.html            # Chat interface
 │   ├── success.html          # Results page
@@ -85,7 +84,7 @@ edu-deep-research-tutorial-template/
 
 Complete the [Building a Durable Deep Research Agent](https://learn.temporal.io/tutorials/ai/deep-research) tutorial to:
 
-1. Convert agent functions to Temporal Activities
+1. Use the **OpenAI Agents SDK Temporal integration** for automatic LLM call durability
 2. Create a durable Workflow that orchestrates the research pipeline
 3. Add human-in-the-loop capabilities with Workflow Updates
 4. Handle failures gracefully with automatic retries
@@ -93,4 +92,4 @@ Complete the [Building a Durable Deep Research Agent](https://learn.temporal.io/
 
 ## Credit
 
-This code was adapted from [this repository](https://github.com/temporal-community/aws-reinvent-25-demo/).
+This code is an adapted version from [this repository](https://github.com/steveandroulakis/openai-agents-demos/blob/main/openai_agents/run_research_workflow.py) by `steveandroulakis`.

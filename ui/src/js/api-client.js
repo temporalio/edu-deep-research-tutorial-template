@@ -100,53 +100,6 @@ class ResearchClient {
         return await response.json();
     }
 
-    /**
-     * Generate a PDF from the research report
-     * @param {string} sessionId - The session ID (optional)
-     * @returns {Promise<object>} - PDF generation result
-     */
-    async generatePDF(sessionId = null) {
-        const id = sessionId || this.sessionId;
-        if (!id) {
-            throw new Error('No session ID available');
-        }
-
-        const response = await fetch(`${this.baseUrl}/api/generate-pdf/${id}`, {
-            method: 'POST',
-        });
-
-        if (!response.ok) {
-            throw new Error('Failed to generate PDF');
-        }
-
-        return await response.json();
-    }
-
-    /**
-     * Poll for status updates
-     * @param {string} sessionId - The session ID
-     * @param {function} onUpdate - Callback for status updates
-     * @param {number} interval - Polling interval in ms
-     */
-    async pollStatus(sessionId, onUpdate, interval = 2000) {
-        const id = sessionId || this.sessionId;
-
-        const poll = async () => {
-            try {
-                const status = await this.getStatus(id);
-                onUpdate(status);
-
-                if (status.status !== 'completed' && status.status !== 'failed') {
-                    setTimeout(poll, interval);
-                }
-            } catch (error) {
-                console.error('Polling error:', error);
-                setTimeout(poll, interval * 2);
-            }
-        };
-
-        poll();
-    }
 }
 
 // Export for browser use
