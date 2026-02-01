@@ -92,4 +92,4 @@ Complete the [Building a Durable Deep Research Agent](https://learn.temporal.io/
 
 ## Credit
 
-This code is an adapted version from [this repository](https://github.com/steveandroulakis/openai-agents-demos/blob/main/openai_agents/run_research_workflow.py) by `steveandroulakis`.
+This code is an adapted version from [this repository](https://github.com/steveandroulakis/openai-agents-demos/) by `steveandroulakis`.
