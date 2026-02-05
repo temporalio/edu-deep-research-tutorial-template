@@ -1,26 +1,50 @@
 """
-FastAPI Backend for Deep Research Agent.
-
-Run with: uv run run_server.py
+FastAPI Backend with Temporal Integration.
 """
 
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from temporalio.client import Client
+from temporalio.contrib.openai_agents import OpenAIAgentsPlugin, ModelActivityParameters
 
-load_dotenv()
+from deep_research.workflows.research_workflow import (
+    InteractiveResearchWorkflow,
+    UserQueryInput,
+    SingleClarificationInput,
+)
 
-from deep_research.research_manager import research_manager
+TASK_QUEUE = "deep-research-queue"
 
 app = FastAPI(title="Deep Research Agent")
 
+temporal_client: Client = None
 
-# Request Models
+
+@app.on_event("startup")
+async def startup():
+    """Connect to Temporal on server startup."""
+    global temporal_client
+
+    openai_plugin = OpenAIAgentsPlugin(
+        model_params=ModelActivityParameters(
+            start_to_close_timeout=timedelta(seconds=120),
+        )
+    )
+
+    temporal_client = await Client.connect(
+        "localhost:7233",
+        namespace="default",
+        plugins=[openai_plugin],
+    )
+    print("Connected to Temporal!")
+
+
 class StartResearchRequest(BaseModel):
     query: str
 
@@ -29,10 +53,8 @@ class AnswerRequest(BaseModel):
     answer: str
 
 
-# Static File Serving
 @app.get("/")
 async def serve_index():
-    """Serve the main chat interface."""
     index_path = Path(__file__).parent / "ui" / "index.html"
     if index_path.exists():
         return HTMLResponse(content=index_path.read_text())
@@ -41,7 +63,6 @@ async def serve_index():
 
 @app.get("/success")
 async def serve_success():
-    """Serve the success/results page."""
     success_path = Path(__file__).parent / "ui" / "success.html"
     if success_path.exists():
         return HTMLResponse(content=success_path.read_text())
@@ -53,37 +74,48 @@ if static_path.exists():
     app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 
 
-# API Endpoints
 @app.post("/api/start-research")
 async def start_research(request: StartResearchRequest):
-    """Start a new research session."""
-    session_id = f"research-{uuid.uuid4().hex[:8]}"
-    state = await research_manager.start_research(session_id, request.query.strip())
+    """Start a new research workflow."""
+    workflow_id = f"research-{uuid.uuid4()}"
+
+    handle = await temporal_client.start_workflow(
+        InteractiveResearchWorkflow.run,
+        id=workflow_id,
+        task_queue=TASK_QUEUE,
+    )
+
+    status = await handle.execute_update(
+        InteractiveResearchWorkflow.start_research,
+        UserQueryInput(query=request.query.strip()),
+    )
+
     return {
-        "session_id": session_id,
-        "status": state.status,
-        "clarification_questions": state.clarification_questions,
+        "session_id": workflow_id,
+        "status": status.status,
+        "clarification_questions": status.clarification_questions,
     }
 
 
 @app.get("/api/status/{session_id}")
 async def get_status(session_id: str):
-    """Get the current status of a research session."""
-    state = research_manager.get_session(session_id)
+    """Query the workflow status."""
+    handle = temporal_client.get_workflow_handle(session_id)
+    status = await handle.query(InteractiveResearchWorkflow.get_status)
 
     # Compute current question for the UI
     current_question = None
     current_question_index = 0
-    if state.clarification_questions:
-        current_question_index = len(state.clarification_responses)
-        if current_question_index < len(state.clarification_questions):
-            current_question = state.clarification_questions[current_question_index]
+    if status.clarification_questions:
+        current_question_index = len(status.clarification_responses)
+        if current_question_index < len(status.clarification_questions):
+            current_question = status.clarification_questions[current_question_index]
 
     return {
         "session_id": session_id,
-        "status": state.status,
-        "clarification_questions": state.clarification_questions,
-        "clarification_responses": state.clarification_responses,
+        "status": status.status,
+        "clarification_questions": status.clarification_questions,
+        "clarification_responses": status.clarification_responses,
         "current_question": current_question,
         "current_question_index": current_question_index,
     }
@@ -91,35 +123,36 @@ async def get_status(session_id: str):
 
 @app.post("/api/answer/{session_id}/{question_index}")
 async def submit_answer(session_id: str, question_index: int, request: AnswerRequest):
-    """Submit an answer to a clarification question."""
-    state = await research_manager.provide_clarification(session_id, request.answer.strip())
-    return {"status": "accepted", "session_status": state.status}
+    """Send a clarification answer via workflow update."""
+    handle = temporal_client.get_workflow_handle(session_id)
+
+    status = await handle.execute_update(
+        InteractiveResearchWorkflow.provide_clarification,
+        SingleClarificationInput(answer=request.answer.strip()),
+    )
+    return {"status": "accepted", "session_status": status.status}
 
 
 @app.get("/api/result/{session_id}")
 async def get_result(session_id: str):
-    """Get the final research result."""
-    state = research_manager.get_session(session_id)
+    """Get the final workflow result."""
+    handle = temporal_client.get_workflow_handle(session_id)
+    result = await handle.result()
     return {
         "session_id": session_id,
-        "short_summary": state.report_data.short_summary,
-        "markdown_report": state.report_data.markdown_report,
-        "follow_up_questions": state.report_data.follow_up_questions,
+        "short_summary": result["short_summary"],
+        "markdown_report": result["markdown_report"],
+        "follow_up_questions": result["follow_up_questions"],
     }
 
 
 @app.get("/api/health")
 async def health_check():
-    """Health check endpoint."""
     return {"status": "healthy"}
 
 
 if __name__ == "__main__":
     import uvicorn
-
     print("Starting Deep Research Agent on http://localhost:8234")
-    print("Open your browser to http://localhost:8234 to use the chat interface")
-    print("\nWARNING: This version has NO durability. If the server crashes,")
-    print("all research sessions are lost. Complete the tutorial to add Temporal!")
-
+    print("Make sure your Temporal Worker is running: uv run run_worker.py")
     uvicorn.run(app, host="0.0.0.0", port=8234)
